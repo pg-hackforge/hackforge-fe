@@ -122,10 +122,14 @@ export function SolutionSection({
     <div className="mt-10 flex items-center gap-3 rounded-xl border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
       <LockIcon className="size-4 shrink-0" aria-hidden />
       <p className="flex-1">
-        {lab.solutionAvailable
-          ? `방어 검증을 ${lab.maxDefenseAttempts}번 통과하지 못해 해답을 볼 수 있어요.`
-          : `방어 검증을 ${lab.maxDefenseAttempts}번 통과하지 못하면 해답을 볼 수 있어요(지금 ${fails}번).`}{' '}
-        해답을 본 뒤 통과하면 결과는 &lsquo;해답 확인 후 PASS&rsquo;로 남아요.
+        {/* 완료한 뒤에 연 해답은 결과(해답 없이 완료)를 바꾸지 않는다(ADR 036) */}
+        {lab.completedAt
+          ? '실습을 완료해서 해답을 볼 수 있어요. 지금 해답을 봐도 완료 결과는 그대로예요.'
+          : `${
+              lab.solutionAvailable
+                ? `방어 검증을 ${lab.maxDefenseAttempts}번 통과하지 못해 해답을 볼 수 있어요.`
+                : `방어 검증을 ${lab.maxDefenseAttempts}번 통과하지 못하면 해답을 볼 수 있어요(지금 ${fails}번).`
+            } 해답을 본 뒤 통과하면 결과는 ‘해답 확인 후 PASS’로 남아요.`}
       </p>
       {lab.solutionAvailable && (
         <Button variant="outline" size="sm" onClick={() => setConfirm(true)}>

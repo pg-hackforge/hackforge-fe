@@ -993,7 +993,7 @@ export const getSolutionOptions = (options: Options<GetSolutionData>) => queryOp
 /**
  * 해답 열기
  *
- * 문제의 해답을 준다(hackforge-docs ADR 025). 방어 검증 `FAIL`이 문제의 최대 시도 횟수만큼 쌓여야 열 수 있다 (세션 응답의 `solutionAvailable`). 처음 열 때 시각을 기록하고(`solutionViewedAt`), 그 뒤의 방어 검증은 `afterSolution`이 `true`다. 세션이 `READY`일 때만 받는다(단계는 상관없음). 이 요청은 활동으로 집계한다
+ * 문제의 해답을 준다(hackforge-docs ADR 025, ADR 036). 방어 검증 `FAIL`이 문제의 최대 시도 횟수만큼 쌓였거나 실습을 완료했으면(`completedAt`) 열 수 있다(세션 응답의 `solutionAvailable`). 처음 열 때 시각을 기록하고(`solutionViewedAt`), 그 뒤의 방어 검증은 `afterSolution`이 `true`다. 세션이 `READY`일 때만 받는다(단계는 상관없음). 이 요청은 활동으로 집계한다
  */
 export const openSolutionMutation = (options?: Partial<Options<OpenSolutionData>>): UseMutationOptions<OpenSolutionResponse, OpenSolutionError, Options<OpenSolutionData>> => {
     const mutationOptions: UseMutationOptions<OpenSolutionResponse, OpenSolutionError, Options<OpenSolutionData>> = {
