@@ -289,6 +289,23 @@ describe('실습 화면', () => {
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/problems\/\d+$/))
   })
 
+  it('실패가 쌓이지 않아도 실습을 완료하면 해답을 볼 수 있음(ADR 036)', async () => {
+    renderAt('/labs/42', 'learner', 'defense', { defense: 'PASS' })
+    await requestDefense()
+    await userEvent.click(
+      await screen.findByRole('button', { name: '해답 보기' }, { timeout: 4_000 }),
+    )
+    expect(
+      screen.getByText(
+        /^실습을 완료해서 해답을 볼 수 있어요\. 지금 해답을 봐도 완료 결과는 그대로예요\.$/,
+      ),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '해답 보기' }))
+    const dialog = await screen.findByRole('alertdialog', { name: '해답을 볼까요?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: '해답 보기' }))
+    expect(await screen.findByRole('heading', { name: '해답' })).toBeInTheDocument()
+  })
+
   it('방어 검증을 최대 횟수만큼 통과하지 못하면 확인 창을 거쳐 해답', async () => {
     renderAt('/labs/42', 'learner', 'defense', { defense: 'FAIL-functional' })
     const request = await screen.findByRole('button', { name: /방어 검증 요청/ })

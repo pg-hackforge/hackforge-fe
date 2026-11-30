@@ -592,11 +592,11 @@ export type LabSessionResponse = {
      */
     defenseAttempts: number;
     /**
-     * 문제의 최대 방어 검증 시도 횟수. 방어 검증 `FAIL`이 이만큼 쌓이면 해답을 열 수 있다
+     * 문제의 최대 방어 검증 시도 횟수. 방어 검증 `FAIL`이 이만큼 쌓이면 해답을 열 수 있다(실습을 완료해도 열 수 있음)
      */
     maxDefenseAttempts: number;
     /**
-     * 해답을 열 수 있으면 `true`(`POST /api/labs/{id}/solution`)
+     * 해답을 열 수 있으면 `true`(`POST /api/labs/{id}/solution`). 방어 검증 `FAIL`이 최대 시도 횟수만큼 쌓였거나 실습을 완료했을 때(hackforge-docs ADR 036)
      */
     solutionAvailable: boolean;
     /**

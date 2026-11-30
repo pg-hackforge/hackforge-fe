@@ -81,7 +81,8 @@ export function labOf(state: LabState, progress = progressOf(state)): LabSession
     defenseHintsRevealed: progress.hints.filter((h) => h.stage === 'DEFENSE').length,
     defenseAttempts: defense.filter((v) => v.status === 'PASS' || v.status === 'FAIL').length,
     maxDefenseAttempts: MAX_DEFENSE_ATTEMPTS,
-    solutionAvailable: failed >= MAX_DEFENSE_ATTEMPTS,
+    // 최대 횟수만큼 실패했거나 실습을 완료하면(ADR 036)
+    solutionAvailable: failed >= MAX_DEFENSE_ATTEMPTS || !!progress.completedAt,
     solutionViewedAt: progress.solutionViewedAt ?? null,
     completedAt: progress.completedAt ?? null,
     endReason:
