@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 
 import { renderAt, setupMockServer } from '@/test/app'
 
-setupMockServer()
+const server = setupMockServer()
 
 // jsdom에서는 Monaco가 돌지 않아 textarea로 흉내 낸다
 vi.mock('@/components/lab/monaco', () => import('@/test/monaco-fake'))
@@ -13,6 +14,13 @@ const rail = (name: string) =>
   within(screen.getByRole('navigation', { name: '실습 화면' })).getByRole('button', {
     name: new RegExp(name),
   })
+
+/** [방어 검증 요청] → 확인 창(ADR 035)에서 [검증 요청] */
+async function requestDefense() {
+  await userEvent.click(await screen.findByRole('button', { name: /방어 검증 요청/ }))
+  const dialog = await screen.findByRole('alertdialog', { name: '방어 검증을 요청할까요?' })
+  await userEvent.click(within(dialog).getByRole('button', { name: '검증 요청' }))
+}
 
 describe('실습 화면', () => {
   it('준비 중이면 준비 단계와 지금 단계, 레일은 막힘', async () => {
@@ -218,7 +226,7 @@ describe('실습 화면', () => {
 
   it('방어 검증 FAIL이면 어느 쪽이 안 됐는지 카드로, 통한 공격은 펼쳐서 봄', async () => {
     renderAt('/labs/42', 'learner', 'defense', { defense: 'FAIL-security' })
-    await userEvent.click(await screen.findByRole('button', { name: /방어 검증 요청/ }))
+    await requestDefense()
     expect(
       await screen.findByText('아직 통과하지 못했어요.', {}, { timeout: 4_000 }),
     ).toBeInTheDocument()
@@ -243,7 +251,7 @@ describe('실습 화면', () => {
 
   it('방어 검증 PASS면 실습 완료, 5분 뒤 종료 안내', async () => {
     renderAt('/labs/42', 'learner', 'defense', { defense: 'PASS' })
-    await userEvent.click(await screen.findByRole('button', { name: /방어 검증 요청/ }))
+    await requestDefense()
     expect(await screen.findByText(/방어에 성공했어요/, {}, { timeout: 4_000 })).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('실습을 완료했어요.')
     expect(screen.queryByText('방어 검증', { selector: '[aria-current="step"]' })).toBeNull()
@@ -255,7 +263,7 @@ describe('실습 화면', () => {
     const request = await screen.findByRole('button', { name: /방어 검증 요청/ })
     for (let i = 0; i < 3; i++) {
       await waitFor(() => expect(request).toBeEnabled(), { timeout: 4_000 })
-      await userEvent.click(request)
+      await requestDefense()
       await screen.findByText('아직 통과하지 못했어요.', {}, { timeout: 4_000 })
     }
     await userEvent.click(rail('기록'))
@@ -289,10 +297,72 @@ describe('실습 화면', () => {
     await screen.findByText(/자동 저장됨/, {}, { timeout: 3_000 })
 
     await userEvent.click(screen.getByRole('button', { name: /방어 검증 요청/ }))
-    const dialog = await screen.findByRole('alertdialog', {
-      name: '재배포하지 않은 변경이 있어요',
-    })
-    expect(within(dialog).getByRole('button', { name: '그대로 검증하기' })).toBeEnabled()
+    const dialog = await screen.findByRole('alertdialog', { name: '방어 검증을 요청할까요?' })
+    expect(dialog).toHaveTextContent('고친 코드가 아직 재배포되지 않았어요.')
+    expect(within(dialog).getByRole('button', { name: '그대로 검증' })).toBeEnabled()
+    expect(within(dialog).queryByRole('button', { name: '검증 요청' })).not.toBeInTheDocument()
+
+    // [재배포 후 검증]은 재배포가 성공하면 이어서 방어 검증을 요청한다
+    await userEvent.click(within(dialog).getByRole('button', { name: '재배포 후 검증' }))
+    expect(await screen.findByText(/재배포했어요/, {}, { timeout: 6_000 })).toBeInTheDocument()
+    expect(await screen.findByText(/방어에 성공했어요/, {}, { timeout: 6_000 })).toBeInTheDocument()
+  }, 20_000)
+
+  it('방어 검증 확인 창에 몇 번째와 해답까지 남은 실패, 취소하면 요청하지 않음', async () => {
+    renderAt('/labs/42', 'learner', 'defense')
+    await userEvent.click(await screen.findByRole('button', { name: /방어 검증 요청/ }))
+    const dialog = await screen.findByRole('alertdialog', { name: '방어 검증을 요청할까요?' })
+    expect(dialog).toHaveTextContent(
+      '1번째 방어 검증이에요. 앞으로 3번 더 실패하면 해답을 볼 수 있어요.',
+    )
+    expect(dialog).not.toHaveTextContent('재배포되지 않았어요')
+    await userEvent.click(within(dialog).getByRole('button', { name: '취소' }))
+    expect(screen.queryByText('방어 검증 중')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /방어 검증 요청/ })).toBeEnabled()
+  })
+
+  it('방어 검증에는 단축키가 없음(ADR 016 #11)', async () => {
+    renderAt('/labs/42', 'learner', 'defense')
+    const request = await screen.findByRole('button', { name: /방어 검증 요청/ })
+    expect(request).not.toHaveTextContent('Ctrl')
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.queryByText('방어 검증 중')).not.toBeInTheDocument()
+  })
+
+  it('검증 중에는 작업 영역에 진행 카드', async () => {
+    // 테스트의 mock 검증은 바로 끝나서, 끝날 때까지 실행 중으로 붙잡아 둔다
+    let hold = true
+    server.use(
+      http.get('*/api/labs/:id/verifications/:verificationId', ({ params }) =>
+        hold
+          ? HttpResponse.json({
+              id: Number(params.verificationId),
+              type: 'DEFENSE',
+              status: 'RUNNING',
+              message: null,
+              durationMs: null,
+              startedAt: new Date().toISOString(),
+              finishedAt: null,
+              securityPassed: null,
+              functionalPassed: null,
+              securityMessage: null,
+              functionalMessage: null,
+              defenseHintsRevealed: null,
+              afterSolution: null,
+            })
+          : undefined,
+      ),
+    )
+    renderAt('/labs/42', 'learner', 'defense', { defense: 'PASS' })
+    await requestDefense()
+    const progress = await screen.findByText('방어 검증 중')
+    expect(progress.closest('[role="status"]')).toHaveTextContent(
+      '기존 공격을 다시 보내 막혔는지 확인',
+    )
+    hold = false
+    expect(await screen.findByText(/방어에 성공했어요/, {}, { timeout: 4_000 })).toBeInTheDocument()
+    expect(screen.queryByText('방어 검증 중')).not.toBeInTheDocument()
   })
 
   it('로그인하지 않았으면 로그인 화면으로', async () => {

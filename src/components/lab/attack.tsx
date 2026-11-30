@@ -19,6 +19,7 @@ import { useAutoDismiss } from '@/components/lab/auto-dismiss'
 import { Markdown } from '@/components/markdown'
 import { Button } from '@/components/ui/button'
 import { clockTime, hintTitle } from '@/lib/lab'
+import { useServerNow } from '@/lib/server-clock'
 import { cn } from '@/lib/utils'
 
 /** 작업 영역의 패널 한 면 */
@@ -49,7 +50,10 @@ export function Verdict({ status, className }: { status: VerificationStatus; cla
   )
 }
 
-/** 상단 줄의 주 버튼 [공격 검증 요청]·[방어 검증 요청]. Ctrl+Enter로도 누른다(터미널 안에서는 셸 입력이라 제외) */
+/**
+ * 상단 줄의 주 버튼 [공격 검증 요청]·[방어 검증 요청]. 공격 검증만 Ctrl+Enter로도 누른다(터미널 안에서는 셸 입력이라 제외).
+ * 방어 검증은 실패가 쌓이면 해답이 열려서 단축키를 두지 않는다(ADR 016 #11)
+ */
 export function VerifyButton({
   type,
   busy,
@@ -59,7 +63,9 @@ export function VerifyButton({
   busy: boolean
   onClick: () => void
 }) {
+  const shortcut = type === 'ATTACK'
   useEffect(() => {
+    if (!shortcut) return
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey && event.key === 'Enter') || busy) return
       if (event.target instanceof Element && event.target.closest('.xterm')) return
@@ -68,7 +74,7 @@ export function VerifyButton({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onClick])
+  }, [shortcut, busy, onClick])
   return (
     <Button size="sm" disabled={busy} onClick={onClick} className="gap-2">
       {busy ? (
@@ -78,10 +84,12 @@ export function VerifyButton({
         </>
       ) : (
         <>
-          {type === 'ATTACK' ? '공격 검증 요청' : '방어 검증 요청'}
-          <kbd className="rounded bg-primary-foreground/15 px-1.5 font-mono text-[10.5px] font-medium">
-            Ctrl ↵
-          </kbd>
+          {shortcut ? '공격 검증 요청' : '방어 검증 요청'}
+          {shortcut && (
+            <kbd className="rounded bg-primary-foreground/15 px-1.5 font-mono text-[10.5px] font-medium">
+              Ctrl ↵
+            </kbd>
+          )}
         </>
       )}
     </Button>
@@ -156,6 +164,47 @@ export function VerifyNotice({
       >
         <XIcon className="size-4" aria-hidden />
       </button>
+    </div>
+  )
+}
+
+/** 검증 중 진행 카드에 보여 주는, 검증이 확인하는 것(ADR 014, ADR 025) */
+const VERIFY_STEPS: Record<VerificationType, string[]> = {
+  ATTACK: ['공격 대상에 공격 흔적이 남았는지 확인', '결과 판정'],
+  DEFENSE: ['기존 공격을 다시 보내 막혔는지 확인', '정상 기능이 그대로인지 시험', '결과 판정'],
+}
+
+/**
+ * 검증 중 진행 카드(ADR 035). 작업 영역 맨 위에 무엇을 확인하는지와 경과 시간을 보여 준다.
+ * API는 실행 중인지만 알려 줘서 지금 어느 단계인지는 표시하지 않는다. 경과 시간은 낭독하지 않는다
+ */
+export function VerifyProgress({
+  type,
+  startedAt,
+}: {
+  type: VerificationType
+  /** 실행 중인 검증의 시작 시각. 접수 전이면 없음 */
+  startedAt?: string
+}) {
+  const now = useServerNow()
+  const elapsed = startedAt ? Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000)) : 0
+  return (
+    <div role="status" className="mb-3 rounded-xl border px-4 py-3 text-sm">
+      <div className="flex items-center gap-2.5">
+        <Spinner />
+        <b className="font-semibold">{type === 'DEFENSE' ? '방어 검증 중' : '공격 검증 중'}</b>
+        <span className="text-muted-foreground">보통 30초 안에 끝나요.</span>
+        <span aria-hidden className="ml-auto font-mono text-xs text-muted-foreground tabular-nums">
+          {elapsed}초
+        </span>
+      </div>
+      <ol className="mt-2 flex flex-wrap gap-x-5 gap-y-1 pl-6.5 text-[13px] text-muted-foreground">
+        {VERIFY_STEPS[type].map((step, i) => (
+          <li key={step}>
+            {i + 1}. {step}
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

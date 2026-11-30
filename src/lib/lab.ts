@@ -479,3 +479,22 @@ export function recordSections(records: LabRecord[], attackSkipped: boolean): Re
   }
   return sections
 }
+
+/** 방어 검증 FAIL 수. 이 수가 문제의 최대 시도 횟수만큼 쌓이면 해답이 열린다(ADR 025) */
+export const defenseFails = (verifications?: Pick<VerificationResponse, 'type' | 'status'>[]) =>
+  verifications?.filter((v) => v.type === 'DEFENSE' && v.status === 'FAIL').length ?? 0
+
+/** 방어 검증 요청 전 확인 창의 안내(ADR 035): 이번이 몇 번째인지와 해답까지 남은 실패 */
+export function defenseRequestNotice(
+  lab: Pick<
+    LabSessionResponse,
+    'defenseAttempts' | 'maxDefenseAttempts' | 'solutionAvailable' | 'solutionViewedAt'
+  >,
+  fails: number,
+): string {
+  const order = `${lab.defenseAttempts + 1}번째 방어 검증이에요.`
+  if (lab.solutionViewedAt) return `${order} 해답을 본 뒤라 통과하면 '해답 확인 후 PASS'로 남아요.`
+  if (lab.solutionAvailable) return `${order} 해답을 볼 수 있어요. 해답은 [기록]에서 열어요.`
+  const left = Math.max(lab.maxDefenseAttempts - fails, 0)
+  return `${order} 앞으로 ${left}번 더 실패하면 해답을 볼 수 있어요.`
+}

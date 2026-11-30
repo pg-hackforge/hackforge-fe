@@ -40,11 +40,25 @@ import { ActionButton, CancelButton, Dialog, DialogText } from '@/components/dia
 import { FormAlert } from '@/components/form'
 import { Logo } from '@/components/logo'
 import { Markdown } from '@/components/markdown'
-import { HintsPanel, Panel, Verdict, VerifyButton, VerifyNotice } from '@/components/lab/attack'
+import {
+  HintsPanel,
+  Panel,
+  Verdict,
+  VerifyButton,
+  VerifyNotice,
+  VerifyProgress,
+} from '@/components/lab/attack'
 import { JobButton, RedeployNotice, ResetDialog } from '@/components/lab/jobs'
 import { RecordsPanel } from '@/components/lab/records'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { endNotice, formatRemaining, isEnded, PREP_STEPS } from '@/lib/lab'
+import {
+  defenseFails,
+  defenseRequestNotice,
+  endNotice,
+  formatRemaining,
+  isEnded,
+  PREP_STEPS,
+} from '@/lib/lab'
 import { serverNow, useServerNow } from '@/lib/server-clock'
 import { cn } from '@/lib/utils'
 import { NotFoundPage } from '@/pages/status-pages'
@@ -77,7 +91,8 @@ export function LabPage() {
   const [confirmEnd, setConfirmEnd] = useState(false)
   // 편집기에서 마지막으로 저장한 시각. 그 뒤로 재배포하지 않았으면 방어 검증 전에 알린다(ADR 025)
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null)
-  const [confirmUndeployed, setConfirmUndeployed] = useState(false)
+  // 방어 검증 요청 전 확인 창(ADR 035)
+  const [confirmDefense, setConfirmDefense] = useState(false)
   const queryClient = useQueryClient()
   const end = useMutation({
     mutationFn: async () => (await endLab({ path: { id }, throwOnError: true })).data,
@@ -91,7 +106,8 @@ export function LabPage() {
   const verify = useVerification(id)
   const verifications = useVerifications(id, ready, verify.pending).data
   const hints = useHints(id, ready).data
-  const verifying = verify.pending || !!verifications?.some((v) => v.status === 'RUNNING')
+  const running = verifications?.find((v) => v.status === 'RUNNING')
+  const verifying = verify.pending || !!running
   const jobs = useRedeploy(id, () => flushCode.current())
   const redeploys = useRedeploys(id, ready, jobs.pending).data
   const redeploying = jobs.pending || !!redeploys?.some((r) => r.status === 'RUNNING')
@@ -129,7 +145,7 @@ export function LabPage() {
                 <JobButton
                   busy={busy}
                   running={jobs.pending && !jobs.resetting}
-                  onClick={jobs.redeploy}
+                  onClick={() => jobs.redeploy()}
                 >
                   {jobs.pending && !jobs.resetting ? '재배포 중…' : '재배포'}
                 </JobButton>
@@ -140,13 +156,7 @@ export function LabPage() {
               <VerifyButton
                 type={defense ? 'DEFENSE' : 'ATTACK'}
                 busy={busy}
-                onClick={() =>
-                  !defense
-                    ? verify.start('ATTACK')
-                    : undeployed
-                      ? setConfirmUndeployed(true)
-                      : verify.start('DEFENSE')
-                }
+                onClick={() => (defense ? setConfirmDefense(true) : verify.start('ATTACK'))}
               />
             </>
           )
@@ -168,6 +178,9 @@ export function LabPage() {
           ) : !data ? null : ready ? (
             <>
               <IdleWarning lab={data} />
+              {verifying && (
+                <VerifyProgress type={running?.type ?? data.stage} startedAt={running?.startedAt} />
+              )}
               <VerifyNotice
                 result={verify.result}
                 error={verify.error}
@@ -224,26 +237,54 @@ export function LabPage() {
         <DialogText>실습 환경과 그 안에서 고친 코드가 지워져요. 검증 기록은 남아요.</DialogText>
       </Dialog>
       <Dialog
-        open={confirmUndeployed}
-        onClose={() => setConfirmUndeployed(false)}
-        title="재배포하지 않은 변경이 있어요"
+        open={confirmDefense}
+        onClose={() => setConfirmDefense(false)}
+        title="방어 검증을 요청할까요?"
         actions={
           <>
             <CancelButton />
-            <ActionButton
-              onClick={() => {
-                setConfirmUndeployed(false)
-                verify.start('DEFENSE')
-              }}
-            >
-              그대로 검증하기
-            </ActionButton>
+            {undeployed ? (
+              <>
+                <ActionButton
+                  variant="outline"
+                  onClick={() => {
+                    setConfirmDefense(false)
+                    verify.start('DEFENSE')
+                  }}
+                >
+                  그대로 검증
+                </ActionButton>
+                <ActionButton
+                  onClick={() => {
+                    setConfirmDefense(false)
+                    jobs.redeploy(() => verify.start('DEFENSE'))
+                  }}
+                >
+                  재배포 후 검증
+                </ActionButton>
+              </>
+            ) : (
+              <ActionButton
+                onClick={() => {
+                  setConfirmDefense(false)
+                  verify.start('DEFENSE')
+                }}
+              >
+                검증 요청
+              </ActionButton>
+            )}
           </>
         }
       >
         <DialogText>
-          방어 검증은 지금 떠 있는 서비스를 시험해요. 마지막 재배포 뒤에 저장한 코드는 [재배포]를
-          해야 서비스에 반영돼요.
+          {data && defenseRequestNotice(data, defenseFails(verifications))}
+          {undeployed && (
+            <span className="mt-2.5 block">
+              <b className="font-semibold text-foreground">고친 코드가 아직 재배포되지 않았어요.</b>{' '}
+              방어 검증은 지금 떠 있는 서비스를 시험해요. 마지막 재배포 뒤에 저장한 코드는
+              재배포해야 반영돼요.
+            </span>
+          )}
         </DialogText>
       </Dialog>
       {data && (
