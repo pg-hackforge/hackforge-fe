@@ -258,6 +258,37 @@ describe('실습 화면', () => {
     expect(screen.getByText('실습 완료', { selector: 'footer b' })).toBeInTheDocument()
   })
 
+  it('첫 방어 PASS면 완료 화면으로 바뀌고, 레일 [완료]로 다시 봄(ADR 035)', async () => {
+    renderAt('/labs/42', 'learner', 'defense', { defense: 'PASS' })
+    expect(screen.queryByRole('button', { name: /^완료/ })).not.toBeInTheDocument()
+    await requestDefense()
+    expect(
+      await screen.findByRole('heading', { name: /막았어요$/ }, { timeout: 4_000 }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('1회 만에 PASS')).toBeInTheDocument()
+    // mock 방어 단계는 공격 검증 기록이 없지만 건너뛴 것은 아니다
+    expect(screen.queryByText('건너뜀')).not.toBeInTheDocument()
+    expect(screen.getByText('공격 0 · 방어 0')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '문제 목록으로' })).toHaveAttribute('href', '/problems')
+
+    await userEvent.click(rail('공격 대상'))
+    expect(screen.queryByRole('heading', { name: /막았어요$/ })).not.toBeInTheDocument()
+    await userEvent.click(rail('완료'))
+    expect(screen.getByRole('heading', { name: /막았어요$/ })).toBeInTheDocument()
+  })
+
+  it('완료 화면의 다음 문제는 이 실습을 끝내고 그 문제로', async () => {
+    const router = renderAt('/labs/42', 'learner', 'defense', { defense: 'PASS' })
+    await requestDefense()
+    const next = await screen.findAllByRole(
+      'button',
+      { name: '이 실습 정리하고 시작' },
+      { timeout: 4_000 },
+    )
+    await userEvent.click(next[0])
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/problems\/\d+$/))
+  })
+
   it('방어 검증을 최대 횟수만큼 통과하지 못하면 확인 창을 거쳐 해답', async () => {
     renderAt('/labs/42', 'learner', 'defense', { defense: 'FAIL-functional' })
     const request = await screen.findByRole('button', { name: /방어 검증 요청/ })

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   recordSections,
+  completeSummary,
+  objectParticle,
   defenseFails,
   defenseRequestNotice,
   clampFontSize,
@@ -491,5 +493,69 @@ describe('방어 검증 요청 전 안내(ADR 035)', () => {
         5,
       ),
     ).toBe("6번째 방어 검증이에요. 해답을 본 뒤라 통과하면 '해답 확인 후 PASS'로 남아요.")
+  })
+})
+
+describe('실습 완료 화면(ADR 035)', () => {
+  it('을/를은 마지막 글자의 받침으로', () => {
+    expect(objectParticle('SQL Injection 로그인 우회')).toBe('를')
+    expect(objectParticle('남의 비공개 메모 열람')).toBe('을')
+    expect(objectParticle('네트워크 진단으로 명령 실행')).toBe('을')
+    expect(objectParticle('주문 내역 IDOR')).toBe('을(를)')
+  })
+
+  const at = (min: number) => new Date(Date.UTC(2026, 10, 30, 5, min)).toISOString()
+  const v = (
+    id: number,
+    type: 'ATTACK' | 'DEFENSE',
+    status: 'PASS' | 'FAIL' | 'ERROR',
+    min: number,
+    afterSolution = false,
+  ) => ({
+    id,
+    type,
+    status,
+    startedAt: at(min),
+    finishedAt: at(min),
+    message:
+      status === 'PASS' && type === 'DEFENSE' ? '공격이 모두 막히고 정상 기능이 동작해요' : 'x',
+    afterSolution,
+  })
+  const lab = {
+    createdAt: at(2),
+    completedAt: at(41),
+    attackSkipped: false,
+    attackHintsRevealed: 2,
+    defenseHintsRevealed: 1,
+  }
+
+  it('시간, 공격 검증, 몇 번 만에 통과, 힌트, 재배포', () => {
+    // 최근 순
+    const verifications = [
+      v(5, 'DEFENSE', 'PASS', 40),
+      v(4, 'DEFENSE', 'ERROR', 30),
+      v(3, 'DEFENSE', 'FAIL', 20),
+      v(2, 'ATTACK', 'PASS', 9),
+      v(1, 'ATTACK', 'FAIL', 6),
+    ]
+    const redeploys = [
+      { kind: 'REDEPLOY' as const },
+      { kind: 'RESET' as const },
+      { kind: 'REDEPLOY' as const },
+    ]
+    const summary = completeSummary(lab, verifications, redeploys)
+    expect(summary.minutes).toBe(39)
+    expect(summary.attackPassedAt).toBe(at(9))
+    expect(summary.defenseTries).toBe(2)
+    expect(summary.redeploys).toBe(2)
+    expect(summary.message).toBe('공격이 모두 막히고 정상 기능이 동작해요')
+    expect(summary.afterSolution).toBe(false)
+  })
+
+  it('공격 검증 기록이 없으면 시각 없음, 해답 확인 후 통과', () => {
+    const summary = completeSummary(lab, [v(2, 'DEFENSE', 'PASS', 40, true)], [])
+    expect(summary.attackPassedAt).toBeNull()
+    expect(summary.defenseTries).toBe(1)
+    expect(summary.afterSolution).toBe(true)
   })
 })
