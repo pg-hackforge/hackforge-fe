@@ -1,0 +1,40 @@
+# Release를 publish하면 그 tag의 fe 빌드(dist)를 Release 파일로 올린다(hackforge-docs ADR 039).
+# 운영 서버의 배포 스크립트가 이 파일을 받아 nginx가 내보낸다. 이미 publish한 Release는 수동 실행(tag 입력)으로 다시 올린다
+name: release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'tag (예: v1.0.1)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  dist:
+    if: github.repository_owner == 'pg-hackforge'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # 테스트는 main CI에서 이미 돌았다. tag와 package.json version이 다르면 멈춘다(ADR 037)
+      - run: |
+          version=$(node -p "require('./package.json').version")
+          [ "v$version" = "$TAG" ] || { echo "::error::package.json version($version)이 tag($TAG)와 다름"; exit 1; }
+          npm ci
+          npm run build
+          tar -czf "hackforge-fe-$TAG.tar.gz" -C dist .
+          sha256sum "hackforge-fe-$TAG.tar.gz" > "hackforge-fe-$TAG.tar.gz.sha256"
+          gh release upload "$TAG" "hackforge-fe-$TAG.tar.gz" "hackforge-fe-$TAG.tar.gz.sha256" --clobber
