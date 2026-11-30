@@ -3,14 +3,12 @@ import {
   CheckIcon,
   ClockIcon,
   CodeIcon,
-  ExternalLinkIcon,
   BadgeCheckIcon,
   FileTextIcon,
   HistoryIcon,
   LightbulbIcon,
   LockIcon,
   MonitorIcon,
-  RotateCwIcon,
   TerminalIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -52,6 +50,7 @@ import {
 import { JobButton, RedeployNotice, ResetDialog } from '@/components/lab/jobs'
 import { CompletePanel } from '@/components/lab/complete'
 import { RecordsPanel } from '@/components/lab/records'
+import { TargetPanel } from '@/components/lab/target-panel'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   defenseFails,
@@ -200,7 +199,12 @@ export function LabPage() {
               <RedeployNotice result={jobs.result} error={jobs.error} onDismiss={jobs.dismiss} />
               <div className="relative min-h-0 flex-1">
                 {shown === 'problem' && <ProblemPanel challengeId={data.challengeId} />}
-                {shown === 'target' && <TargetPanel url={data.targetUrl} />}
+                {shown === 'target' &&
+                  (data.targetUrl ? (
+                    <TargetPanel labId={id} url={data.targetUrl} />
+                  ) : (
+                    <ComingSoon title="공격 대상" text="공격 대상 주소를 아직 받지 못했어요." />
+                  ))}
                 {shown === 'hints' && <HintsPanel lab={data} />}
                 {shown === 'complete' && (
                   <CompletePanel
@@ -563,43 +567,6 @@ function ProblemPanel({ challengeId }: { challengeId: number }) {
         </div>
       )}
     </Panel>
-  )
-}
-
-/**
- * 공격 대상 화면(ADR 022). 공격 대상 포트의 주소를 iframe으로 연다. 문제 서비스의 화면이라 우리 테마를 따르지 않는다.
- * 다른 origin이라 iframe 안의 뒤로 가기는 못 하고, 다시 불러오기와 새 탭 열기만 둔다
- */
-function TargetPanel({ url }: { url: LabSessionResponse['targetUrl'] }) {
-  const [reload, setReload] = useState(0)
-  if (!url) return <ComingSoon title="공격 대상" text="공격 대상 주소를 아직 받지 못했어요." />
-  return (
-    <div className="flex h-full flex-col overflow-hidden rounded-xl border bg-card">
-      <div className="flex items-center gap-2 border-b px-3 py-2">
-        <button
-          type="button"
-          aria-label="다시 불러오기"
-          onClick={() => setReload((n) => n + 1)}
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <RotateCwIcon className="size-4" aria-hidden />
-        </button>
-        <span className="flex-1 truncate rounded-md border bg-background px-3 py-1 font-mono text-[12.5px]">
-          {/* mock 모드의 공격 대상은 data URL이라 짧게 보인다 */}
-          {url.startsWith('data:') ? 'http://localhost:8081/ (mock)' : url}
-        </span>
-        <a
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="새 탭으로 열기"
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <ExternalLinkIcon className="size-4" aria-hidden />
-        </a>
-      </div>
-      <iframe key={reload} src={url} title="공격 대상" className="min-h-0 flex-1 bg-white" />
-    </div>
   )
 }
 
