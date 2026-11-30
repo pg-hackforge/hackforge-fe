@@ -266,6 +266,14 @@ describe('실습 화면 로직', () => {
         solutionViewedAt: '2026-11-24T04:50:00Z',
       }),
     ).toEqual({ label: '해답 확인 후 완료', tone: 'pass' })
+    // 완료한 뒤에 연 해답은 결과를 바꾸지 않는다(ADR 036)
+    expect(
+      labResult({
+        ...lab,
+        completedAt: '2026-11-24T05:00:00Z',
+        solutionViewedAt: '2026-11-24T05:10:00Z',
+      }),
+    ).toEqual({ label: '완료', tone: 'pass' })
     expect(labResult(lab)).toEqual({ label: '끝내지 못함 · 입력 없음', tone: 'muted' })
     expect(labResult({ ...lab, endReason: 'ADMIN' }).label).toBe('끝내지 못함 · 관리자 종료')
     expect(labResult({ ...lab, status: 'FAILED', endReason: null }).label).toBe('생성 실패')
@@ -474,6 +482,7 @@ describe('방어 검증 요청 전 안내(ADR 035)', () => {
     maxDefenseAttempts: 5,
     solutionAvailable: false,
     solutionViewedAt: null,
+    completedAt: null,
   }
 
   it('몇 번째인지와 해답까지 남은 실패', () => {
@@ -497,6 +506,20 @@ describe('방어 검증 요청 전 안내(ADR 035)', () => {
         5,
       ),
     ).toBe("6번째 방어 검증이에요. 해답을 본 뒤라 통과하면 '해답 확인 후 PASS'로 남아요.")
+  })
+
+  it('완료한 실습은 결과가 바뀌지 않는다는 안내', () => {
+    expect(
+      defenseRequestNotice(
+        {
+          ...lab,
+          solutionAvailable: true,
+          solutionViewedAt: '2026-11-30T00:10:00Z',
+          completedAt: '2026-11-30T00:00:00Z',
+        },
+        0,
+      ),
+    ).toBe('2번째 방어 검증이에요. 이미 완료한 실습이라 결과는 바뀌지 않아요.')
   })
 })
 

@@ -84,7 +84,8 @@ export function LabPage() {
   const lab = useLab(id)
   const me = useMe().data
   const navigate = useNavigate()
-  const [view, setView] = useState<View>('target')
+  // 들어오면 문제부터 읽는다
+  const [view, setView] = useState<View>('problem')
   // 이 화면에서 본 완료 시각. 보는 중에 첫 방어 PASS로 완료되면 완료 화면으로 바꾼다(ADR 035).
   // 이미 완료된 실습을 다시 열었을 때는 바꾸지 않는다
   const [seenCompletedAt, setSeenCompletedAt] = useState(lab.data?.completedAt)
