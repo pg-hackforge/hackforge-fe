@@ -4,6 +4,7 @@ import {
   ClockIcon,
   CodeIcon,
   ExternalLinkIcon,
+  BadgeCheckIcon,
   FileTextIcon,
   HistoryIcon,
   LightbulbIcon,
@@ -49,6 +50,7 @@ import {
   VerifyProgress,
 } from '@/components/lab/attack'
 import { JobButton, RedeployNotice, ResetDialog } from '@/components/lab/jobs'
+import { CompletePanel } from '@/components/lab/complete'
 import { RecordsPanel } from '@/components/lab/records'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -72,7 +74,7 @@ const CodePanel = lazy(() =>
   import('@/components/lab/code-panel').then((m) => ({ default: m.CodePanel })),
 )
 
-type View = 'problem' | 'target' | 'code' | 'terminal' | 'hints' | 'records'
+type View = 'problem' | 'target' | 'code' | 'terminal' | 'hints' | 'records' | 'complete'
 
 /**
  * `/labs/:id` 실습 화면(DESIGN.md "실습 화면", 확정 캡처 `lab-*`). 상단 줄, 왼쪽 레일, 작업 영역, 하단 상태 막대.
@@ -82,7 +84,15 @@ export function LabPage() {
   const id = Number(useParams().id)
   const lab = useLab(id)
   const me = useMe().data
+  const navigate = useNavigate()
   const [view, setView] = useState<View>('target')
+  // 이 화면에서 본 완료 시각. 보는 중에 첫 방어 PASS로 완료되면 완료 화면으로 바꾼다(ADR 035).
+  // 이미 완료된 실습을 다시 열었을 때는 바꾸지 않는다
+  const [seenCompletedAt, setSeenCompletedAt] = useState(lab.data?.completedAt)
+  if (lab.data && lab.data.completedAt !== seenCompletedAt) {
+    setSeenCompletedAt(lab.data.completedAt)
+    if (seenCompletedAt === null && lab.data.completedAt) setView('complete')
+  }
   const [terminalOpened, setTerminalOpened] = useState(false)
   const [codeOpened, setCodeOpened] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -192,6 +202,20 @@ export function LabPage() {
                 {shown === 'problem' && <ProblemPanel challengeId={data.challengeId} />}
                 {shown === 'target' && <TargetPanel url={data.targetUrl} />}
                 {shown === 'hints' && <HintsPanel lab={data} />}
+                {shown === 'complete' && (
+                  <CompletePanel
+                    lab={data}
+                    verifications={verifications}
+                    redeploys={redeploys}
+                    onOpenRecords={() => choose('records')}
+                    onStartNext={(challengeId) =>
+                      end.mutate(undefined, {
+                        onSuccess: () => void navigate(`/problems/${challengeId}`),
+                      })
+                    }
+                    onEnd={() => setConfirmEnd(true)}
+                  />
+                )}
                 {shown === 'records' && (
                   <RecordsPanel lab={data} verifications={verifications} redeploys={redeploys} />
                 )}
@@ -385,6 +409,7 @@ const RAIL: [View, string, LucideIcon][] = [
   ['terminal', '터미널', TerminalIcon],
   ['hints', '힌트', LightbulbIcon],
   ['records', '기록', HistoryIcon],
+  ['complete', '완료', BadgeCheckIcon],
 ]
 
 /** 왼쪽 레일. 하나를 고르면 작업 영역 전체가 그 화면이 된다. 공격 단계에서 코드는 잠긴다 */
@@ -406,6 +431,8 @@ function Rail({
   return (
     <nav aria-label="실습 화면" className="flex w-18 shrink-0 flex-col items-center gap-1 py-3">
       {RAIL.map(([key, label, Icon]) => {
+        // 완료 화면은 완료한 뒤에만
+        if (key === 'complete' && !lab?.completedAt) return null
         const locked = key === 'code' && lab?.stage !== 'DEFENSE'
         // 힌트는 지금 단계에서 연 수와 전체 수, 기록은 검증 수
         const badge =

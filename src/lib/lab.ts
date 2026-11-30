@@ -498,3 +498,42 @@ export function defenseRequestNotice(
   const left = Math.max(lab.maxDefenseAttempts - fails, 0)
   return `${order} 앞으로 ${left}번 더 실패하면 해답을 볼 수 있어요.`
 }
+
+/** 목적격 조사. 마지막 글자가 한글이면 받침으로 고르고, 아니면 둘 다 적는다 */
+export function objectParticle(word: string): '을' | '를' | '을(를)' {
+  const code = word.trim().charCodeAt(word.trim().length - 1) - 0xac00
+  if (code < 0 || code > 11171) return '을(를)'
+  return code % 28 === 0 ? '를' : '을'
+}
+
+/**
+ * 실습 완료 화면의 요약(ADR 035, 시안 `lab/09-complete`). 시작부터 완료까지 걸린 분, 공격 검증 PASS 시각(기록이 없으면 null),
+ * 첫 방어 PASS까지 몇 번째였는지(PASS·FAIL만 셈, ADR 025), 재배포 수(서비스 초기화 제외), 마지막 방어 PASS의 메시지
+ */
+export function completeSummary(
+  lab: Pick<LabSessionResponse, 'createdAt' | 'completedAt'>,
+  verifications: Pick<
+    VerificationResponse,
+    'type' | 'status' | 'startedAt' | 'finishedAt' | 'message' | 'afterSolution'
+  >[],
+  redeploys: Pick<RedeployResponse, 'kind'>[],
+) {
+  const oldest = [...verifications].sort(
+    (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt),
+  )
+  const counted = oldest.filter(
+    (v) => v.type === 'DEFENSE' && (v.status === 'PASS' || v.status === 'FAIL'),
+  )
+  const firstPass = counted.findIndex((v) => v.status === 'PASS')
+  const pass = counted[firstPass]
+  const attack = oldest.find((v) => v.type === 'ATTACK' && v.status === 'PASS')
+  const end = lab.completedAt ? Date.parse(lab.completedAt) : Date.parse(lab.createdAt)
+  return {
+    minutes: Math.max(1, Math.floor((end - Date.parse(lab.createdAt)) / 60_000)),
+    attackPassedAt: attack?.finishedAt ?? null,
+    defenseTries: firstPass + 1,
+    redeploys: redeploys.filter((r) => r.kind === 'REDEPLOY').length,
+    message: pass?.message ?? null,
+    afterSolution: pass?.afterSolution ?? false,
+  }
+}
