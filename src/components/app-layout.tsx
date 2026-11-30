@@ -84,7 +84,7 @@ function AccountBanner({ status }: { status: UserResponse['status'] }) {
   return (
     <div role="status" className="border-b bg-muted px-4 py-2 text-center text-sm sm:px-6">
       {status === 'PENDING'
-        ? '가입 승인을 기다리고 있어요. 승인되면 실습을 시작할 수 있어요. 문제는 지금도 둘러볼 수 있어요.'
+        ? '가입 승인을 기다리고 있어요. 승인되면 실습을 시작할 수 있어요.'
         : '가입이 승인되지 않았어요. 실습을 하려면 관리자에게 문의해 주세요.'}
     </div>
   )

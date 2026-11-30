@@ -398,7 +398,7 @@ export function Difficulty({ value }: { value: ChallengeResponse['difficulty'] }
   return (
     <span className="flex items-center gap-1.5 text-sm">
       <span className="flex gap-0.5" aria-hidden>
-        {[1, 2, 3].map((n) => (
+        {[1, 2, 3, 4].map((n) => (
           <span
             key={n}
             className={cn(

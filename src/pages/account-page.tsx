@@ -8,6 +8,7 @@ import { hasSession, useEndSession, useMe } from '@/api/me'
 import { Field, FormAlert, PasswordRules, PasswordInput } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { ROLE_LABEL, STATUS_LABEL } from '@/lib/account'
+import { CONFIRM_MISMATCH, confirmMismatch } from '@/lib/password'
 import { cn, formText } from '@/lib/utils'
 import { LockedAlert, type LoginState } from '@/pages/auth-pages'
 
@@ -86,6 +87,7 @@ const MISMATCH = '현재 비밀번호가 맞지 않아요. 5번 잘못 입력하
 function ChangePassword() {
   const endSession = useEndSession()
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<'done' | 'locked' | { error: string }>()
 
@@ -109,8 +111,8 @@ function ChangePassword() {
     setNotice(undefined)
     const form = event.currentTarget
     const data = new FormData(form)
-    if (formText(data, 'newPasswordConfirm') !== password) {
-      setFieldErrors({ newPasswordConfirm: '비밀번호가 일치하지 않아요' })
+    if (confirm !== password) {
+      setFieldErrors({ newPasswordConfirm: CONFIRM_MISMATCH })
       return
     }
     mutation.mutate(
@@ -119,6 +121,7 @@ function ChangePassword() {
         onSuccess: () => {
           form.reset()
           setPassword('')
+          setConfirm('')
           setNotice('done')
         },
       },
@@ -181,7 +184,13 @@ function ChangePassword() {
             />
           )}
         </Field>
-        <Field label="새 비밀번호 확인" error={fieldErrors.newPasswordConfirm}>
+        <Field
+          label="새 비밀번호 확인"
+          error={
+            fieldErrors.newPasswordConfirm ??
+            (confirmMismatch(password, confirm) ? CONFIRM_MISMATCH : undefined)
+          }
+        >
           {(control) => (
             <PasswordInput
               {...control}
@@ -189,6 +198,8 @@ function ChangePassword() {
               autoComplete="new-password"
               required
               maxLength={64}
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
             />
           )}
         </Field>

@@ -79,6 +79,13 @@ describe('홈', () => {
     renderAt('/', 'pending')
     expect(await screen.findByText('승인 전에는 문제를 둘러볼 수만 있어요.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '처음이라면 입문 문제부터' })).toBeInTheDocument()
+    // 실제 진행 순서 4단계(공격 검증을 통과해야 방어로 넘어감)
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((item) => item.textContent)
+        .slice(0, 4),
+    ).toEqual(['1 공격', '2 공격 검증', '3 방어', '4 방어 검증'])
     expect(await screen.findAllByRole('link', { name: /보기$/ })).not.toHaveLength(0)
     expect(screen.getByRole('link', { name: /SQL Injection문제/ })).toHaveAttribute(
       'href',

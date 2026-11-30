@@ -398,10 +398,11 @@ function FirstHome({
         <div>
           <h2 className="text-xl font-semibold tracking-tight">처음이라면 입문 문제부터</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            문제마다 공격 → 방어 → 방어 검증 순서로 진행해요. 막히면 힌트를 하나씩 열 수 있어요.
+            취약점을 직접 공격해 보고, 코드를 고쳐 막아요. 공격 검증을 통과하면 방어 단계로
+            넘어가고, 고친 코드를 재배포한 뒤 방어 검증을 받아요. 막히면 힌트를 하나씩 열 수 있어요.
           </p>
-          <ol className="mt-4 flex gap-1.5 text-[13px]">
-            {['공격', '방어', '방어 검증'].map((name, i) => (
+          <ol className="mt-4 flex flex-wrap gap-1.5 text-[13px]">
+            {['공격', '공격 검증', '방어', '방어 검증'].map((name, i) => (
               <li key={name} className="rounded-full border px-2.5 py-0.5">
                 {i + 1} {name}
               </li>

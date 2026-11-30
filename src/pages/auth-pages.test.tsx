@@ -95,6 +95,7 @@ describe('회원가입', () => {
       await screen.findByRole('heading', { name: '안녕하세요, new_kim님' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('가입 승인을 기다리고 있어요')
+    expect(screen.getByRole('status')).not.toHaveTextContent('둘러볼 수 있어요')
   })
 
   it('가입 이메일은 비밀번호 관리자가 저장하도록 username 자동완성', async () => {
@@ -150,6 +151,35 @@ describe('회원가입', () => {
       '비밀번호가 일치하지 않아요',
     )
     expect(requested).toBe(false)
+  })
+
+  it('비밀번호 확인은 입력하는 동안 다를 때만 확인 칸 아래에', async () => {
+    renderAt('/signup', 'logged-out')
+    await userEvent.type(await screen.findByLabelText('비밀번호'), 'Passw0rd!')
+    const confirm = screen.getByLabelText('비밀번호 확인')
+    await userEvent.type(confirm, 'Pass')
+    expect(confirm).not.toHaveAccessibleDescription('비밀번호가 일치하지 않아요')
+    await userEvent.type(confirm, 'x')
+    expect(confirm).toHaveAccessibleDescription('비밀번호가 일치하지 않아요')
+    await userEvent.clear(confirm)
+    await userEvent.type(confirm, 'Passw0rd!')
+    expect(confirm).not.toHaveAccessibleDescription('비밀번호가 일치하지 않아요')
+  })
+
+  it('필수 칸이 비었으면 [가입하기]가 흐리고, 다 채우면 평소 모습', async () => {
+    renderAt('/signup', 'logged-out')
+    const button = await screen.findByRole('button', { name: '가입하기' })
+    expect(button).toHaveClass('opacity-50')
+    expect(button).toBeEnabled()
+    await userEvent.type(screen.getByLabelText('이메일'), 'new@example.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'Passw0rd!')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'Passw0rd!')
+    await userEvent.type(screen.getByLabelText('이름'), '김새내')
+    await userEvent.type(screen.getByLabelText('닉네임'), 'new_kim')
+    await userEvent.type(screen.getByLabelText('소속'), '한빛대학교')
+    expect(button).toHaveClass('opacity-50')
+    await userEvent.click(screen.getByLabelText('[필수] 개인정보 수집·이용 동의'))
+    expect(button).not.toHaveClass('opacity-50')
   })
 
   it('비밀번호 규칙은 입력하는 동안 맞는 것부터 통과로', async () => {
