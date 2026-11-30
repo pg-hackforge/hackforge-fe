@@ -82,6 +82,16 @@ describe('비밀번호 변경', () => {
     expect(requested).toBe(false)
   })
 
+  it('새 비밀번호 확인은 입력하는 동안 다를 때만 확인 칸 아래에', async () => {
+    renderAt('/account', 'learner')
+    await userEvent.type(await screen.findByLabelText('새 비밀번호'), 'NewPassw0rd!')
+    const confirm = screen.getByLabelText('새 비밀번호 확인')
+    await userEvent.type(confirm, 'NewP')
+    expect(confirm).not.toHaveAccessibleDescription('비밀번호가 일치하지 않아요')
+    await userEvent.type(confirm, '?')
+    expect(confirm).toHaveAccessibleDescription('비밀번호가 일치하지 않아요')
+  })
+
   it('5번째로 틀려 잠기면 로그아웃되고 로그인 화면에 잠김 안내', async () => {
     const router = renderAt('/account', 'learner')
     await changePassword('locked')

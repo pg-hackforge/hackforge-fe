@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { pageItems, readProblemQuery, writeProblemQuery } from './problems'
+import { DIFFICULTY_DOTS, pageItems, readProblemQuery, writeProblemQuery } from './problems'
 
 describe('문제 목록 조건', () => {
   it('주소에서 읽고 모르는 값은 버린다', () => {
@@ -47,5 +47,15 @@ describe('페이지 번호', () => {
     expect(pageItems(4, 7)).toEqual([1, null, 3, 4, 5, null, 7])
     expect(pageItems(7, 7)).toEqual([1, null, 6, 7])
     expect(pageItems(2, 3)).toEqual([1, 2, 3])
+  })
+})
+
+describe('난이도 점', () => {
+  it('입문부터 고급까지 1~4개라 점만 보고도 구분됨', () => {
+    expect(
+      ['INTRO', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED'].map(
+        (d) => DIFFICULTY_DOTS[d as keyof typeof DIFFICULTY_DOTS],
+      ),
+    ).toEqual([1, 2, 3, 4])
   })
 })

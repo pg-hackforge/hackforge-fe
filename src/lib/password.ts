@@ -11,3 +11,15 @@ export function passwordRules(password: string) {
     { label: '특수문자', ok: /[!-/:-@[-`{-~]/.test(password) },
   ]
 }
+
+/** 비밀번호 확인 칸이 다를 때 그 칸 아래에 보이는 문구 */
+export const CONFIRM_MISMATCH = '비밀번호가 일치하지 않아요'
+
+/**
+ * 비밀번호 확인 칸이 비밀번호와 어긋났는지. 입력하는 동안 다를 때만 알리려고 쓴다.
+ * 아직 앞부분을 똑같이 치는 중이면 어긋난 것으로 보지 않는다
+ */
+export const confirmMismatch = (password: string, confirm: string) =>
+  confirm !== '' &&
+  confirm !== password &&
+  !(confirm.length < password.length && password.startsWith(confirm))

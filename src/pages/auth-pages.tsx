@@ -9,6 +9,7 @@ import type { LoginRequest, SignupRequest, UserResponse } from '@/api/generated/
 import { meQueryKey } from '@/api/me'
 import { Field, FormAlert, PasswordRules, PasswordInput } from '@/components/form'
 import { Button } from '@/components/ui/button'
+import { CONFIRM_MISMATCH, confirmMismatch } from '@/lib/password'
 import { cn, formText } from '@/lib/utils'
 
 /**
@@ -37,13 +38,24 @@ function AuthCard({ title, sub, children }: { title: string; sub?: string; child
   )
 }
 
-/** 폼의 주 버튼. 폭 가득, 칸 사이 간격(14px)과 합쳐 마지막 칸에서 22px 아래 */
-function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {
+/**
+ * 폼의 주 버튼. 폭 가득, 칸 사이 간격(14px)과 합쳐 마지막 칸에서 22px 아래.
+ * `incomplete`면 흐리게 보이지만 눌린다. 누르면 브라우저가 빠진 칸을 짚어 준다
+ */
+function SubmitButton({
+  pending,
+  incomplete = false,
+  children,
+}: {
+  pending: boolean
+  incomplete?: boolean
+  children: ReactNode
+}) {
   return (
     <Button
       type="submit"
       disabled={pending}
-      className="mt-2 h-10 w-full rounded-[9px] font-semibold"
+      className={cn('mt-2 h-10 w-full rounded-[9px] font-semibold', incomplete && 'opacity-50')}
     >
       {children}
     </Button>
@@ -168,6 +180,9 @@ export function SignupPage() {
   const navigate = useNavigate()
   const logIn = useLogIn()
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  // 필수 칸과 형식(이메일)을 브라우저 검사로 본다
+  const [filled, setFilled] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
 
@@ -198,8 +213,8 @@ export function SignupPage() {
     event.preventDefault()
     setFormError(undefined)
     const form = new FormData(event.currentTarget)
-    if (formText(form, 'passwordConfirm') !== password) {
-      setFieldErrors({ passwordConfirm: '비밀번호가 일치하지 않아요' })
+    if (confirm !== password) {
+      setFieldErrors({ passwordConfirm: CONFIRM_MISMATCH })
       return
     }
     mutation.mutate({
@@ -214,7 +229,8 @@ export function SignupPage() {
   }
 
   // 고친 칸의 오류는 바로 지운다
-  const clearError = (event: FormEvent<HTMLFormElement>) => {
+  const onChange = (event: FormEvent<HTMLFormElement>) => {
+    setFilled(event.currentTarget.checkValidity())
     const { name } = event.target as HTMLInputElement
     if (!fieldErrors[name]) return
     setFieldErrors((errors) => {
@@ -227,7 +243,7 @@ export function SignupPage() {
   return (
     <AuthCard title="회원가입" sub="가입 후 관리자가 승인하면 실습을 시작할 수 있어요.">
       {formError && <FormAlert tone="error">{formError}</FormAlert>}
-      <form onSubmit={submit} onChange={clearError} className="mt-6 flex flex-col gap-3.5">
+      <form onSubmit={submit} onChange={onChange} className="mt-6 flex flex-col gap-3.5">
         <Field label="이메일" aside="로그인할 때 써요" error={fieldErrors.email}>
           {(control) => (
             <input
@@ -258,7 +274,13 @@ export function SignupPage() {
             />
           )}
         </Field>
-        <Field label="비밀번호 확인" error={fieldErrors.passwordConfirm}>
+        <Field
+          label="비밀번호 확인"
+          error={
+            fieldErrors.passwordConfirm ??
+            (confirmMismatch(password, confirm) ? CONFIRM_MISMATCH : undefined)
+          }
+        >
           {(control) => (
             <PasswordInput
               {...control}
@@ -267,6 +289,8 @@ export function SignupPage() {
               required
               maxLength={64}
               placeholder="비밀번호를 한 번 더 입력해 주세요"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
             />
           )}
         </Field>
@@ -309,7 +333,9 @@ export function SignupPage() {
           )}
         </Field>
         <Consent error={fieldErrors.privacyAgreed} />
-        <SubmitButton pending={mutation.isPending}>가입하기</SubmitButton>
+        <SubmitButton pending={mutation.isPending} incomplete={!filled || confirm !== password}>
+          가입하기
+        </SubmitButton>
       </form>
       <SwitchLink question="이미 회원이신가요?" to="/login">
         로그인

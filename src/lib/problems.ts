@@ -12,12 +12,12 @@ export const DIFFICULTY_LABEL: Record<ChallengeDifficulty, string> = {
   ADVANCED: '고급',
 }
 
-/** 난이도 점 세 개 중 채우는 수 */
+/** 난이도 점 네 개 중 채우는 수. 단계마다 하나씩 늘어 점만 보고도 구분된다 */
 export const DIFFICULTY_DOTS: Record<ChallengeDifficulty, number> = {
   INTRO: 1,
   BEGINNER: 2,
-  INTERMEDIATE: 2,
-  ADVANCED: 3,
+  INTERMEDIATE: 3,
+  ADVANCED: 4,
 }
 
 export const MY_STATUS_LABEL: Record<ChallengeMyStatus, string> = {
