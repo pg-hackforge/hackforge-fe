@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   recordSections,
+  defenseFails,
+  defenseRequestNotice,
   clampFontSize,
   endNotice,
   fileTree,
@@ -441,5 +443,53 @@ describe('실습 화면 로직', () => {
       ['ATTACK', 'skipped'],
       ['DEFENSE', '방어 힌트'],
     ])
+  })
+})
+
+describe('방어 검증 요청 전 안내(ADR 035)', () => {
+  const v = (type: 'ATTACK' | 'DEFENSE', status: 'PASS' | 'FAIL' | 'ERROR' | 'RUNNING') =>
+    ({ type, status }) as const
+
+  it('실패 수는 방어 검증 FAIL만', () => {
+    expect(
+      defenseFails([
+        v('ATTACK', 'FAIL'),
+        v('DEFENSE', 'FAIL'),
+        v('DEFENSE', 'ERROR'),
+        v('DEFENSE', 'PASS'),
+        v('DEFENSE', 'FAIL'),
+      ]),
+    ).toBe(2)
+    expect(defenseFails(undefined)).toBe(0)
+  })
+
+  const lab = {
+    defenseAttempts: 1,
+    maxDefenseAttempts: 5,
+    solutionAvailable: false,
+    solutionViewedAt: null,
+  }
+
+  it('몇 번째인지와 해답까지 남은 실패', () => {
+    expect(defenseRequestNotice(lab, 1)).toBe(
+      '2번째 방어 검증이에요. 앞으로 4번 더 실패하면 해답을 볼 수 있어요.',
+    )
+  })
+
+  it('해답을 볼 수 있게 됐거나 이미 봤으면 그 안내', () => {
+    expect(defenseRequestNotice({ ...lab, defenseAttempts: 5, solutionAvailable: true }, 5)).toBe(
+      '6번째 방어 검증이에요. 해답을 볼 수 있어요. 해답은 [기록]에서 열어요.',
+    )
+    expect(
+      defenseRequestNotice(
+        {
+          ...lab,
+          defenseAttempts: 5,
+          solutionAvailable: true,
+          solutionViewedAt: '2026-11-30T00:00:00Z',
+        },
+        5,
+      ),
+    ).toBe("6번째 방어 검증이에요. 해답을 본 뒤라 통과하면 '해답 확인 후 PASS'로 남아요.")
   })
 })

@@ -9,6 +9,7 @@ import { ActionButton, CancelButton, Dialog, DialogText } from '@/components/dia
 import { FormAlert } from '@/components/form'
 import { Markdown } from '@/components/markdown'
 import { Button } from '@/components/ui/button'
+import { defenseFails } from '@/lib/lab'
 import { cn } from '@/lib/utils'
 
 /**
@@ -103,8 +104,7 @@ export function SolutionSection({
     },
     onSettled: () => setConfirm(false),
   })
-  const fails =
-    verifications?.filter((v) => v.type === 'DEFENSE' && v.status === 'FAIL').length ?? 0
+  const fails = defenseFails(verifications)
   const content = solution.data?.content ?? open.data?.content
 
   if (lab.solutionViewedAt || content)

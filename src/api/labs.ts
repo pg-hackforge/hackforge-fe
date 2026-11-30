@@ -100,7 +100,13 @@ export function useVerification(labId: number) {
       }
       return verification
     },
-    onSuccess: setResult,
+    onSuccess: (verification) => {
+      // 시작할 때 넣은 실행 중 항목을 결과로 바로 바꾼다. 다시 읽을 때까지 진행 중으로 보이지 않게
+      queryClient.setQueryData<VerificationResponse[]>(listKey, (old) =>
+        old?.map((v) => (v.id === verification.id ? verification : v)),
+      )
+      setResult(verification)
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: listKey })
       void queryClient.invalidateQueries({ queryKey: ['lab', labId] })
@@ -179,7 +185,13 @@ export function useRedeploy(labId: number, beforeStart?: () => Promise<void>) {
     },
   })
   return {
-    redeploy: () => mutation.mutate(undefined),
+    /** `afterSuccess`: 재배포가 성공하면 이어서 할 일([재배포 후 검증], ADR 035) */
+    redeploy: (afterSuccess?: () => void) =>
+      mutation.mutate(undefined, {
+        onSuccess: (redeploy) => {
+          if (redeploy?.status === 'SUCCESS') afterSuccess?.()
+        },
+      }),
     reset: (request: ResetLabRequest) => mutation.mutate(request),
     pending: mutation.isPending,
     /** 지금 실행 중인 것이 초기화인지 */
