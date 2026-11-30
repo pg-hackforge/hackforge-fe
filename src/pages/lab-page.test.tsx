@@ -36,7 +36,7 @@ describe('실습 화면', () => {
 
   it('준비가 끝나면 문제부터, 공격 단계 표시, 코드는 잠김', async () => {
     renderAt('/labs/42', 'learner', 'READY')
-    expect(await screen.findByRole('heading', { name: '할 일' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '목표' })).toBeInTheDocument()
     expect(screen.queryByTitle('공격 대상')).not.toBeInTheDocument()
     expect(screen.getByText('공격', { selector: '[aria-current="step"]' })).toBeInTheDocument()
     expect(rail('코드')).toBeDisabled()
@@ -44,6 +44,17 @@ describe('실습 화면', () => {
 
     await userEvent.click(rail('공격 대상'))
     expect(await screen.findByTitle('공격 대상')).toBeInTheDocument()
+  })
+
+  it('문제 탭: 분류 줄, 구역으로 나눈 설명, 정보 칸(ADR 038)', async () => {
+    renderAt('/labs/42', 'learner', 'READY')
+    expect(
+      await screen.findByRole('heading', { name: '고친 뒤에도 되어야 하는 것' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('SQL Injection', { selector: 'span' })).toBeInTheDocument()
+    const info = screen.getByLabelText('실습 정보')
+    expect(within(info).getByText(/0회 시도/)).toHaveTextContent('3번 실패하면 해답(지금 0번)')
+    expect(await within(info).findByText(/^공격 0\/3 · 방어 0\/3/)).toBeInTheDocument()
   })
 
   it('곧 자동 종료면 안내와 계속하기', async () => {
