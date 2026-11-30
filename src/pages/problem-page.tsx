@@ -87,7 +87,11 @@ export function ProblemPage() {
                 active={isLive(currentLab) && currentLab.challengeId === c.id}
               />
             </div>
-            {c.description && <Markdown className="mt-6 max-w-160">{c.description}</Markdown>}
+            {c.description && (
+              <Markdown sections className="mt-6 max-w-160">
+                {c.description}
+              </Markdown>
+            )}
           </article>
           <aside className="sticky top-20 rounded-xl border bg-card p-5">
             {c.status === 'PLANNED' ? <PlannedPanel /> : <StartPanel challengeId={c.id} />}
@@ -160,7 +164,11 @@ export function ProblemDrawer({ id, onClose }: { id: number; onClose: () => void
                     active={isLive(currentLab) && currentLab.challengeId === c.id}
                   />
                 </div>
-                {c.description && <Markdown className="mt-5 text-sm">{c.description}</Markdown>}
+                {c.description && (
+                  <Markdown sections className="mt-5 text-sm">
+                    {c.description}
+                  </Markdown>
+                )}
               </>
             )}
           </div>

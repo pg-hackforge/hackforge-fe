@@ -28,7 +28,7 @@ describe('문제 목록', () => {
     await userEvent.click(await screen.findByText('SQL Injection 로그인 우회'))
     const drawer = await screen.findByRole('dialog', { name: 'SQL Injection 로그인 우회' })
     expect(router.state.location.search).toBe('?category=sqli&p=12')
-    expect(await within(drawer).findByRole('heading', { name: '할 일' })).toBeInTheDocument()
+    expect(await within(drawer).findByRole('heading', { name: '목표' })).toBeInTheDocument()
     expect(within(drawer).getByRole('button', { name: '실습 시작' })).toBeEnabled()
     expect(within(drawer).getByRole('link', { name: '크게 보기' })).toHaveAttribute(
       'href',
@@ -154,8 +154,8 @@ describe('문제 상세와 실습 시작', () => {
     expect(
       await screen.findByRole('heading', { name: 'SQL Injection 로그인 우회' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '할 일' })).toBeInTheDocument()
-    expect(screen.getByText('web/src/index.php')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '목표' })).toBeInTheDocument()
+    expect(screen.getByText('guest1234')).toBeInTheDocument()
     expect(screen.getByText('전용 실습 환경을 만들어요')).toBeInTheDocument()
     expect(screen.queryByText('다른 실습이 진행 중이에요')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '실습 시작' }))

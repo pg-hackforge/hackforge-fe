@@ -53,6 +53,7 @@ import { RecordsPanel } from '@/components/lab/records'
 import { TargetPanel } from '@/components/lab/target-panel'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
+  clockTime,
   defenseFails,
   defenseRequestNotice,
   endNotice,
@@ -62,6 +63,7 @@ import {
 } from '@/lib/lab'
 import { serverNow, useServerNow } from '@/lib/server-clock'
 import { cn } from '@/lib/utils'
+import { Difficulty } from '@/pages/problems-page'
 import { NotFoundPage } from '@/pages/status-pages'
 
 // xterm은 터미널을 처음 열 때 불러온다
@@ -199,7 +201,9 @@ export function LabPage() {
               />
               <RedeployNotice result={jobs.result} error={jobs.error} onDismiss={jobs.dismiss} />
               <div className="relative min-h-0 flex-1">
-                {shown === 'problem' && <ProblemPanel challengeId={data.challengeId} />}
+                {shown === 'problem' && (
+                  <ProblemPanel lab={data} hints={hints} verifications={verifications} />
+                )}
                 {shown === 'target' &&
                   (data.targetUrl ? (
                     <TargetPanel labId={id} url={data.targetUrl} />
@@ -556,18 +560,73 @@ function ComingSoon({ title, text }: { title: string; text: string }) {
   )
 }
 
-function ProblemPanel({ challengeId }: { challengeId: number }) {
-  const challenge = useQuery(getChallengeOptions({ path: { id: challengeId } })).data
+/** 문제 탭(ADR 038, 시안 `lab/02-problem`). 분류 줄, 구역으로 나눈 설명, 오른쪽 정보 칸 */
+function ProblemPanel({
+  lab,
+  hints,
+  verifications,
+}: {
+  lab: LabSessionResponse
+  hints?: LabHintsResponse
+  verifications?: VerificationResponse[]
+}) {
+  const challenge = useQuery(getChallengeOptions({ path: { id: lab.challengeId } })).data
+  const fails = defenseFails(verifications)
   return (
     <Panel className="px-8 py-7">
       {challenge && (
-        <div className="max-w-160">
-          <h1 className="text-xl font-semibold tracking-tight">{challenge.title}</h1>
-          <p className="mt-1.5 text-muted-foreground">{challenge.summary}</p>
-          <Markdown className="mt-5">{challenge.description ?? ''}</Markdown>
+        <div className="grid max-w-245 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_260px]">
+          <article className="max-w-160 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+              <span className="font-mono text-muted-foreground">No.{challenge.id}</span>
+              <span className="rounded-md border px-2 py-0.5 text-xs">
+                {challenge.category.name}
+              </span>
+              <Difficulty value={challenge.difficulty} />
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <ClockIcon className="size-3.5" aria-hidden />
+                예상 {challenge.estimatedMinutes}분
+              </span>
+            </div>
+            <h1 className="mt-2 text-xl font-semibold tracking-tight">{challenge.title}</h1>
+            <p className="mt-1.5 text-muted-foreground">{challenge.summary}</p>
+            <Markdown sections className="mt-5">
+              {challenge.description ?? ''}
+            </Markdown>
+          </article>
+          <dl className="divide-y rounded-xl border bg-card text-sm" aria-label="실습 정보">
+            <Info label="방어 검증">
+              {lab.defenseAttempts}회 시도
+              <small>
+                {lab.completedAt
+                  ? '실습을 완료했어요'
+                  : lab.solutionAvailable
+                    ? '해답을 볼 수 있어요'
+                    : `${lab.maxDefenseAttempts}번 실패하면 해답(지금 ${fails}번)`}
+              </small>
+            </Info>
+            <Info label="힌트">
+              {hints
+                ? `공격 ${lab.attackHintsRevealed}/${hints.attackTotal} · 방어 ${lab.defenseHintsRevealed}/${hints.defenseTotal}`
+                : '-'}
+              <small>단계마다 하나씩 열어요</small>
+            </Info>
+            <Info label="실습 시작">{clockTime(lab.readyAt ?? lab.createdAt)}</Info>
+          </dl>
         </div>
       )}
     </Panel>
+  )
+}
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="px-4 py-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-semibold tabular-nums [&_small]:mt-0.5 [&_small]:block [&_small]:text-xs [&_small]:font-normal [&_small]:text-muted-foreground">
+        {children}
+      </dd>
+    </div>
   )
 }
 
