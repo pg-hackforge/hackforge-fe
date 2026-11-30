@@ -537,3 +537,37 @@ export function completeSummary(
     afterSolution: pass?.afterSolution ?? false,
   }
 }
+
+/**
+ * 공격 대상 주소창에 입력한 값을 경로로(ADR 035). 호스트는 고정이라 주소를 통째로 붙여 넣으면 경로·질의·조각만 쓴다.
+ * `/`로 시작하지 않으면 붙인다
+ */
+export function targetPath(input: string): string {
+  const value = input.trim()
+  if (/^https?:\/\//i.test(value)) {
+    const url = new URL(value)
+    return url.pathname + url.search + url.hash
+  }
+  return value.startsWith('/') ? value : `/${value}`
+}
+
+/** 공격 대상에서 이 화면이 지나간 경로들. 뒤로·앞으로에 쓴다 */
+export type TargetHistory = { paths: string[]; index: number }
+
+export const targetHistoryStart = (path: string): TargetHistory => ({ paths: [path], index: 0 })
+
+/**
+ * 새로 간 경로. 지금 경로와 같으면(다시 불러오기, 뒤로 간 곳을 다시 읽음) 그대로 두고,
+ * 다르면 브라우저처럼 앞쪽 기록을 지우고 쌓는다
+ */
+export function targetHistoryVisit(history: TargetHistory, path: string): TargetHistory {
+  if (history.paths[history.index] === path) return history
+  const paths = [...history.paths.slice(0, history.index + 1), path]
+  return { paths, index: paths.length - 1 }
+}
+
+/** 뒤로(-1)·앞으로(1). 끝이면 그대로 */
+export function targetHistoryMove(history: TargetHistory, step: -1 | 1): TargetHistory {
+  const index = history.index + step
+  return index < 0 || index >= history.paths.length ? history : { ...history, index }
+}

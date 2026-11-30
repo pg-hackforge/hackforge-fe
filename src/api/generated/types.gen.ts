@@ -558,6 +558,17 @@ export type ResetLabResponse = {
  */
 export type LabPrepStep = 'SPACE' | 'CONTAINER' | 'LOADING' | 'STARTING';
 
+export type TargetLocationResponse = {
+    /**
+     * `/`로 시작하는 경로와 질의 문자열(예: `/memos/1?x=1`). 최대 2000자
+     */
+    path: string;
+    /**
+     * 이 경로로 이동한 시각
+     */
+    at: string;
+};
+
 export type LabSessionResponse = {
     id: number;
     challengeId: number;
@@ -1417,6 +1428,45 @@ export type GetLabResponses = {
 };
 
 export type GetLabResponse = GetLabResponses[keyof GetLabResponses];
+
+export type GetTargetLocationData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/labs/{id}/target-location';
+};
+
+export type GetTargetLocationErrors = {
+    /**
+     * 입력 규칙 위반(`VALIDATION_FAILED`). 항목별 이유는 `errors`
+     */
+    400: Problem;
+    /**
+     * 로그인하지 않음(`UNAUTHENTICATED`)
+     */
+    401: Problem;
+    /**
+     * 없는 세션 또는 다른 사용자의 세션(`LAB_NOT_FOUND`). 다른 사용자 세션의 존재 여부를 노출하지 않기 위해 403 대신 404
+     */
+    404: Problem;
+};
+
+export type GetTargetLocationError = GetTargetLocationErrors[keyof GetTargetLocationErrors];
+
+export type GetTargetLocationResponses = {
+    /**
+     * 마지막 이동 경로
+     */
+    200: TargetLocationResponse;
+    /**
+     * 기록 없음
+     */
+    204: void;
+};
+
+export type GetTargetLocationResponse = GetTargetLocationResponses[keyof GetTargetLocationResponses];
 
 export type OpenLabTerminalData = {
     body?: never;

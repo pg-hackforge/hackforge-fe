@@ -381,6 +381,11 @@ export const handlers = [
     return HttpResponse.json(eventsOf(labOf(loadScenario().lab, settleProgress())))
   }),
 
+  // 공격 대상의 현재 경로(ADR 035). mock 공격 대상은 data URL이라 iframe 안에서 이동하지 않아 기록이 없다
+  http.get('*/api/labs/:id/target-location', () =>
+    currentUser() ? new HttpResponse(null, { status: 204 }) : unauthenticated(),
+  ),
+
   http.delete('*/api/labs/:id', () => {
     if (!currentUser()) return unauthenticated()
     saveScenario({ ...loadScenario(), lab: 'ended-user' })

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   recordSections,
+  targetHistoryMove,
+  targetHistoryStart,
+  targetHistoryVisit,
+  targetPath,
   completeSummary,
   objectParticle,
   defenseFails,
@@ -557,5 +561,29 @@ describe('실습 완료 화면(ADR 035)', () => {
     expect(summary.attackPassedAt).toBeNull()
     expect(summary.defenseTries).toBe(1)
     expect(summary.afterSolution).toBe(true)
+  })
+})
+
+describe('공격 대상 주소창(ADR 035)', () => {
+  it('입력한 경로는 / 로 시작하게, 주소를 붙여 넣으면 경로만', () => {
+    expect(targetPath('memos/1')).toBe('/memos/1')
+    expect(targetPath('  /memos/1?x=1 ')).toBe('/memos/1?x=1')
+    expect(targetPath('')).toBe('/')
+    expect(targetPath('http://localhost:8081/memos/2?y=2#top')).toBe('/memos/2?y=2#top')
+  })
+
+  it('새로 간 경로는 앞쪽 기록을 지우고 쌓고, 같은 경로는 쌓지 않음', () => {
+    let h = targetHistoryStart('/')
+    h = targetHistoryVisit(h, '/memos')
+    h = targetHistoryVisit(h, '/memos/1')
+    h = targetHistoryVisit(h, '/memos/1')
+    expect(h).toEqual({ paths: ['/', '/memos', '/memos/1'], index: 2 })
+    h = targetHistoryMove(h, -1)
+    expect(h).toEqual({ paths: ['/', '/memos', '/memos/1'], index: 1 })
+    // 뒤로 간 경로를 다시 읽은 것은 기록을 바꾸지 않음
+    expect(targetHistoryVisit(h, '/memos')).toBe(h)
+    h = targetHistoryVisit(h, '/memos/5')
+    expect(h).toEqual({ paths: ['/', '/memos', '/memos/5'], index: 2 })
+    expect(targetHistoryMove(h, 1)).toBe(h)
   })
 })
