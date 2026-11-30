@@ -34,15 +34,16 @@ describe('실습 화면', () => {
     expect(rail('공격 대상')).toBeDisabled()
   })
 
-  it('준비가 끝나면 공격 대상 화면, 공격 단계 표시, 코드는 잠김', async () => {
+  it('준비가 끝나면 문제부터, 공격 단계 표시, 코드는 잠김', async () => {
     renderAt('/labs/42', 'learner', 'READY')
-    expect(await screen.findByTitle('공격 대상')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '할 일' })).toBeInTheDocument()
+    expect(screen.queryByTitle('공격 대상')).not.toBeInTheDocument()
     expect(screen.getByText('공격', { selector: '[aria-current="step"]' })).toBeInTheDocument()
     expect(rail('코드')).toBeDisabled()
     expect(screen.getByText(/자동 종료까지/)).toHaveTextContent(/(29|30):\d\d/)
 
-    await userEvent.click(rail('문제'))
-    expect(await screen.findByRole('heading', { name: '할 일' })).toBeInTheDocument()
+    await userEvent.click(rail('공격 대상'))
+    expect(await screen.findByTitle('공격 대상')).toBeInTheDocument()
   })
 
   it('곧 자동 종료면 안내와 계속하기', async () => {

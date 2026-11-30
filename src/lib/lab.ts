@@ -337,12 +337,21 @@ export const END_REASON_SHORT: Record<NonNullable<LabSessionResponse['endReason'
   ADMIN: '관리자 종료',
 }
 
-/** 세션 하나의 결과 한 줄(홈의 최근 기록, 내 실습 기록). 완료는 첫 방어 검증 PASS */
+/**
+ * 세션 하나의 결과 한 줄(홈의 최근 기록, 내 실습 기록). 완료는 첫 방어 검증 PASS.
+ * 해답 확인 후 완료는 완료 전에 해답을 열었을 때만이다. 완료 뒤에 연 해답은 결과를 바꾸지 않는다(ADR 036)
+ */
 export function labResult(
   lab: Pick<LabSessionResponse, 'status' | 'endReason' | 'completedAt' | 'solutionViewedAt'>,
 ): { label: string; tone: 'active' | 'pass' | 'muted' } {
   if (lab.completedAt)
-    return { label: lab.solutionViewedAt ? '해답 확인 후 완료' : '완료', tone: 'pass' }
+    return {
+      label:
+        lab.solutionViewedAt && Date.parse(lab.solutionViewedAt) <= Date.parse(lab.completedAt)
+          ? '해답 확인 후 완료'
+          : '완료',
+      tone: 'pass',
+    }
   if (lab.status === 'FAILED') return { label: '생성 실패', tone: 'muted' }
   if (!isEnded(lab.status) && !lab.endReason) return { label: '진행 중', tone: 'active' }
   return {
@@ -488,11 +497,16 @@ export const defenseFails = (verifications?: Pick<VerificationResponse, 'type' |
 export function defenseRequestNotice(
   lab: Pick<
     LabSessionResponse,
-    'defenseAttempts' | 'maxDefenseAttempts' | 'solutionAvailable' | 'solutionViewedAt'
+    | 'defenseAttempts'
+    | 'maxDefenseAttempts'
+    | 'solutionAvailable'
+    | 'solutionViewedAt'
+    | 'completedAt'
   >,
   fails: number,
 ): string {
   const order = `${lab.defenseAttempts + 1}번째 방어 검증이에요.`
+  if (lab.completedAt) return `${order} 이미 완료한 실습이라 결과는 바뀌지 않아요.`
   if (lab.solutionViewedAt) return `${order} 해답을 본 뒤라 통과하면 '해답 확인 후 PASS'로 남아요.`
   if (lab.solutionAvailable) return `${order} 해답을 볼 수 있어요. 해답은 [기록]에서 열어요.`
   const left = Math.max(lab.maxDefenseAttempts - fails, 0)
