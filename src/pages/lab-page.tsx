@@ -575,7 +575,7 @@ function ProblemPanel({
   return (
     <Panel className="px-8 py-7">
       {challenge && (
-        <div className="grid max-w-245 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="mx-auto grid max-w-245 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_260px]">
           <article className="max-w-160 min-w-0">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
               <span className="font-mono text-muted-foreground">No.{challenge.id}</span>
